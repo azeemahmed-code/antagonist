@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fake Hacker Terminal</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Consolas, monospace;
+    }
+
+    body {
+      background: #050505;
+      color: #00ff88;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    .background-grid {
+      position: fixed;
+      width: 100%;
+      height: 100%;
+      background-image:
+        linear-gradient(rgba(0,255,136,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,136,0.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+      z-index: -1;
+    }
+
+    .topbar {
+      height: 45px;
+      background: #0f0f0f;
+      border-bottom: 1px solid #00ff88;
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      justify-content: space-between;
+    }
+
+    .dots {
+      display: flex;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .red { background: #ff5f56; }
+    .yellow { background: #ffbd2e; }
+    .green { background: #27c93f; }
+
+    .title {
+      color: #00ff88;
+      font-size: 14px;
+      letter-spacing: 2px;
+    }
+
+    .terminal {
+      padding: 20px;
+      height: calc(100vh - 45px);
+      overflow-y: auto;
+    }
+
+    .line {
+      margin: 6px 0;
+      white-space: pre-wrap;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .prompt {
+      color: #00ffaa;
+    }
+
+    .input-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .terminal-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #00ff88;
+      width: 100%;
+      font-size: 16px;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 10px;
+      background: #00ff88;
+      animation: blink 1s infinite;
+      margin-left: 4px;
+    }
+
+    .panel {
+      position: fixed;
+      right: 20px;
+      top: 70px;
+      width: 250px;
+      background: rgba(0,0,0,0.8);
+      border: 1px solid #00ff88;
+      padding: 15px;
+      border-radius: 10px;
+      backdrop-filter: blur(10px);
+    }
+
+    .panel h3 {
+      margin-bottom: 10px;
+      color: #00ffaa;
+    }
+
+    .status {
+      margin: 8px 0;
+      font-size: 14px;
+    }
+
+    .loading-bar {
+      width: 100%;
+      height: 10px;
+      background: #111;
+      border-radius: 20px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+
+    .loading-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00ff88, #00ffaa);
+      animation: loading 5s linear infinite;
+    }
+
+    .matrix {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.08;
+      z-index: -2;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes loading {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #00ff88;
+      border-radius: 10px;
+    }
+
+    .glow {
+      text-shadow: 0 0 10px #00ff88;
+    }
+  </style>
+</head>
+<body>
+  <div class="background-grid"></div>
+  <canvas class="matrix"></canvas>
+
+  <div class="topbar">
+    <div class="dots">
+      <div class="dot red"></div>
+      <div class="dot yellow"></div>
+      <div class="dot green"></div>
+    </div>
+    <div class="title glow">ANTAGONIST TERMINAL SYSTEM</div>
+    <div>ONLINE</div>
+  </div>
+
+  <div class="panel">
+    <h3>SYSTEM STATUS</h3>
+    <div class="status">CPU Usage: 98%</div>
+    <div class="loading-bar"><div class="loading-fill"></div></div>
+
+    <div class="status">Decrypting Nodes...</div>
+    <div class="loading-bar"><div class="loading-fill"></div></div>
+
+    <div class="status">Network Access: ACTIVE</div>
+    <div class="status">Security Layer: BYPASSED</div>
+  </div>
+
+  <div class="terminal" id="terminal">
+    <div class="line glow">Initializing fake cyber interface...</div>
+    <div class="line">Loading encrypted modules...</div>
+    <div class="line">Connected to simulation network.</div>
+    <div class="line">Type <span class="glow">help</span> to see commands.</div>
+
+    <div class="input-line">
+      <span class="prompt">root@antagonist:~$</span>
+      <input type="text" class="terminal-input" id="commandInput" autofocus />
+      <span class="cursor"></span>
+    </div>
+  </div>
+
+  <script>
+    const terminal = document.getElementById('terminal');
+    const input = document.getElementById('commandInput');
+
+    const commands = {
+      help: [
+        'Available Commands:',
+        'help              - Show all commands',
+        'scan              - Scan fake network',
+        'connect           - Simulate connection',
+        'decrypt           - Fake decryption sequence',
+        'calculate         - Long calculation sequence',
+        'matrix            - Matrix rain mode',
+        'clear             - Clear terminal',
+        'status            - System status',
+        'breach            - Simulated breach animation',
+        'shutdown          - Fake shutdown sequence',
+      ],
+
+      status: [
+        'SYSTEM STATUS:',
+        'CPU: 98%',
+        'RAM: 64GB',
+        'NETWORK: STABLE',
+        'ENCRYPTION: ACTIVE',
+        'SIGNAL STRENGTH: MAXIMUM'
+      ],
+
+      scan: generateScan,
+      connect: generateConnect,
+      decrypt: generateDecrypt,
+      calculate: generateCalculation,
+      breach: generateBreach,
+      matrix: matrixBoost,
+
+      shutdown: [
+        'Stopping background services...',
+        'Disconnecting fake nodes...',
+        'Saving terminal state...',
+        'System shutdown complete.'
+      ]
+    };
+
+    input.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        const command = input.value.trim().toLowerCase();
+
+        appendLine(`root@antagonist:~$ ${command}`, 'prompt');
+
+        if (command === 'clear') {
+          clearTerminal();
+          input.value = '';
+          return;
+        }
+
+        if (commands[command]) {
+          executeCommand(commands[command]);
+        } else {
+          appendLine(`Command not found: ${command}`);
+        }
+
+        input.value = '';
+      }
+    });
+
+    function appendLine(text, className = '') {
+      const line = document.createElement('div');
+      line.classList.add('line');
+      if (className) line.classList.add(className);
+      line.textContent = text;
+
+      const inputLine = document.querySelector('.input-line');
+      terminal.insertBefore(line, inputLine);
+
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function executeCommand(command) {
+      if (Array.isArray(command)) {
+        let delay = 0;
+        command.forEach(item => {
+          setTimeout(() => appendLine(item), delay);
+          delay += 400;
+        });
+      } else if (typeof command === 'function') {
+        command();
+      }
+    }
+
+    function clearTerminal() {
+      terminal.innerHTML = `
+        <div class="input-line">
+          <span class="prompt">root@antagonist:~$</span>
+          <input type="text" class="terminal-input" id="commandInput" autofocus />
+          <span class="cursor"></span>
+        </div>
+      `;
+
+      const newInput = document.getElementById('commandInput');
+      newInput.addEventListener('keydown', arguments.callee);
+      location.reload();
+    }
+
+    function generateScan() {
+      const fakeIPs = [];
+
+      for (let i = 0; i < 20; i++) {
+        fakeIPs.push(`Scanning node 192.168.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)} ... ACCESS FOUND`);
+      }
+
+      let delay = 0;
+
+      fakeIPs.forEach(ip => {
+        setTimeout(() => appendLine(ip), delay);
+        delay += 120;
+      });
+    }
+
+    function generateConnect() {
+      const lines = [
+        'Initializing secure tunnel...',
+        'Authenticating credentials...',
+        'Bypassing proxy firewall...',
+        'Routing through encrypted channel...',
+        'Connection established.'
+      ];
+
+      let delay = 0;
+
+      lines.forEach(line => {
+        setTimeout(() => appendLine(line), delay);
+        delay += 700;
+      });
+    }
+
+    function generateDecrypt() {
+      let delay = 0;
+
+      for (let i = 0; i < 40; i++) {
+        const code = Math.random().toString(36).substring(2, 15).toUpperCase();
+
+        setTimeout(() => {
+          appendLine(`Decrypting: ${code}`);
+        }, delay);
+
+        delay += 80;
+      }
+
+      setTimeout(() => {
+        appendLine('Decryption Completed Successfully.');
+      }, delay + 200);
+    }
+
+    function generateCalculation() {
+      let delay = 0;
+
+      for (let i = 0; i < 80; i++) {
+        const num1 = Math.floor(Math.random() * 999999);
+        const num2 = Math.floor(Math.random() * 999999);
+        const result = num1 * num2;
+
+        setTimeout(() => {
+          appendLine(`Calculating: ${num1} x ${num2} = ${result}`);
+        }, delay);
+
+        delay += 60;
+      }
+
+      setTimeout(() => {
+        appendLine('Quantum calculations completed.');
+      }, delay + 100);
+    }
+
+    function generateBreach() {
+      const stages = [
+        'Injecting exploit payload...',
+        'Breaking authentication layer...',
+        'Escalating privileges...',
+        'Accessing core server...',
+        'Downloading encrypted files...',
+        'BREACH SUCCESSFUL'
+      ];
+
+      let delay = 0;
+
+      stages.forEach(stage => {
+        setTimeout(() => appendLine(stage, 'glow'), delay);
+        delay += 900;
+      });
+    }
+
+    function matrixBoost() {
+      appendLine('Matrix visual intensity increased.');
+      matrixEffect();
+    }
+
+    // MATRIX EFFECT
+
+    const canvas = document.querySelector('.matrix');
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const letters = '01ABCDEFGHIJKLMNOPQRSTUVWXYZ#$%&*';
+    const fontSize = 14;
+    const columns = canvas.width / fontSize;
+
+    const drops = [];
+
+    for (let i = 0; i < columns; i++) {
+      drops[i] = 1;
+    }
+
+    function matrixEffect() {
+      ctx.fillStyle = 'rgba(0,0,0,0.05)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#00ff88';
+      ctx.font = fontSize + 'px monospace';
+
+      for (let i = 0; i < drops.length; i++) {
+        const text = letters[Math.floor(Math.random() * letters.length)];
+
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+
+        drops[i]++;
+      }
+    }
+
+    setInterval(matrixEffect, 35);
+
+    // Boot animation
+
+    const bootLines = [
+      'Establishing secure protocols...',
+      'Syncing encrypted clusters...',
+      'Accessing dark-grid simulation...',
+      'Fake cyber environment ready.'
+    ];
+
+    let bootDelay = 1000;
+
+    bootLines.forEach(line => {
+      setTimeout(() => appendLine(line), bootDelay);
+      bootDelay += 1000;
+    });
+  </script>
+</body>
+</html>
